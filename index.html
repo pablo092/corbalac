@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@glidejs/glide@3.6.0/dist/css/glide.core.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@glidejs/glide@3.6.0/dist/css/glide.theme.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 
 <body class="bg-[var(--brand-ivory)] text-gray-900 font-sans">
@@ -90,10 +90,9 @@
               class="bg-[var(--brand-cheese)] hover:bg-amber-300 text-[var(--brand-dark)] text-base md:text-lg font-bold py-3 md:py-4 px-6 md:px-8 rounded-full shadow-lg transform transition hover:scale-105 hover:shadow-xl flex items-center justify-center gap-2 w-full sm:w-auto">
               <i class="fas fa-utensils"></i> Ver Menú
             </a>
-            <a href="https://wa.me/5491164170916?text=Hola!%20Quiero%20hacer%20un%20pedido%20de%20s%C3%A1ndwiches%20para%20retirar."
-              target="_blank"
+            <a href="#seleccion" data-open-cart
               class="bg-[#25D366] hover:bg-green-500 text-white text-base md:text-lg font-bold py-3 md:py-4 px-6 md:px-8 rounded-full shadow-lg transform transition hover:scale-105 hover:shadow-xl flex items-center justify-center gap-2 w-full sm:w-auto">
-              <i class="fab fa-whatsapp"></i> Pedir Ya
+              <i class="fas fa-shopping-bag"></i> Pedir Ya
             </a>
           </div>
         </div>
@@ -303,7 +302,7 @@
             <!-- Slide 1: Familia (Nueva) -->
             <li class="glide__slide">
               <div
-                class="bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
+                class="orderable bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
                 <div class="h-72 overflow-hidden relative">
                   <img src="images/picada_family_large.png" alt="Gran picada familiar"
                     class="w-full h-full object-cover transition-transform duration-700 hover:scale-110">
@@ -317,6 +316,16 @@
                     Mesas largas y corazones contentos. Nuestras tablas XL están pensadas para que nadie se quede con
                     ganas.
                   </p>
+                  <div class="mt-5 flex gap-2">
+                    <button type="button" data-add-to-cart="Tabla Domingos en Familia" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg transition-colors">
+                      <i class="fas fa-plus mr-1"></i> Sumar al pedido <span class="font-normal opacity-80">(a cotizar)</span>
+                    </button>
+                    <div class="card-qty">
+                      <button type="button" data-add-to-cart="Tabla Domingos en Familia" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+                      <span data-card-qty="Tabla Domingos en Familia">0</span>
+                      <button type="button" data-add-to-cart="Tabla Domingos en Familia" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </li>
@@ -324,7 +333,7 @@
             <!-- Slide 2: Corporativo Premium (Nueva) -->
             <li class="glide__slide">
               <div
-                class="bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
+                class="orderable bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
                 <div class="h-72 overflow-hidden relative">
                   <img src="images/picada_corporate_premium.png" alt="Catering corporativo premium"
                     class="w-full h-full object-cover transition-transform duration-700 hover:scale-110">
@@ -338,6 +347,16 @@
                     Distinción y calidad para tus reuniones de negocios. Una presentación impecable que habla bien de tu
                     empresa.
                   </p>
+                  <div class="mt-5 flex gap-2">
+                    <button type="button" data-add-to-cart="Tabla Eventos Ejecutivos" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg transition-colors">
+                      <i class="fas fa-plus mr-1"></i> Sumar al pedido <span class="font-normal opacity-80">(a cotizar)</span>
+                    </button>
+                    <div class="card-qty">
+                      <button type="button" data-add-to-cart="Tabla Eventos Ejecutivos" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+                      <span data-card-qty="Tabla Eventos Ejecutivos">0</span>
+                      <button type="button" data-add-to-cart="Tabla Eventos Ejecutivos" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </li>
@@ -345,7 +364,7 @@
             <!-- Slide 3: Gourmet (Existente) -->
             <li class="glide__slide">
               <div
-                class="bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
+                class="orderable bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
                 <div class="h-72 overflow-hidden relative">
                   <img src="images/picada_gourmet.png" alt="Selección de quesos gourmet"
                     class="w-full h-full object-cover transition-transform duration-700 hover:scale-110">
@@ -359,6 +378,16 @@
                     Quesos estacionados, fiambres de autor y acompañamientos dulces. Un viaje de sabores para paladares
                     exigentes.
                   </p>
+                  <div class="mt-5 flex gap-2">
+                    <button type="button" data-add-to-cart="Tabla Experiencia Gourmet" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg transition-colors">
+                      <i class="fas fa-plus mr-1"></i> Sumar al pedido <span class="font-normal opacity-80">(a cotizar)</span>
+                    </button>
+                    <div class="card-qty">
+                      <button type="button" data-add-to-cart="Tabla Experiencia Gourmet" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+                      <span data-card-qty="Tabla Experiencia Gourmet">0</span>
+                      <button type="button" data-add-to-cart="Tabla Experiencia Gourmet" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </li>
@@ -366,7 +395,7 @@
             <!-- Slide 4: Amigos (Existente - Reutilizada Family) -->
             <li class="glide__slide">
               <div
-                class="bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
+                class="orderable bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
                 <div class="h-72 overflow-hidden relative">
                   <img src="images/picada_family.png" alt="Picada con amigos"
                     class="w-full h-full object-cover transition-transform duration-700 hover:scale-110">
@@ -377,6 +406,16 @@
                     La previa perfecta o el plato principal de la noche. Tablas variadas para acompañar con una buena
                     cerveza o vino.
                   </p>
+                  <div class="mt-5 flex gap-2">
+                    <button type="button" data-add-to-cart="Tabla Juntada con Amigos" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg transition-colors">
+                      <i class="fas fa-plus mr-1"></i> Sumar al pedido <span class="font-normal opacity-80">(a cotizar)</span>
+                    </button>
+                    <div class="card-qty">
+                      <button type="button" data-add-to-cart="Tabla Juntada con Amigos" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+                      <span data-card-qty="Tabla Juntada con Amigos">0</span>
+                      <button type="button" data-add-to-cart="Tabla Juntada con Amigos" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </li>
@@ -384,7 +423,7 @@
             <!-- Slide 5: Celebraciones (Existente - Reutilizada Event) -->
             <li class="glide__slide">
               <div
-                class="bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
+                class="orderable bg-white rounded-2xl shadow-xl overflow-hidden transform transition hover:-translate-y-2 duration-300 h-full">
                 <div class="h-72 overflow-hidden relative">
                   <img src="images/picada_event.png" alt="Mesa de quesos para fiestas"
                     class="w-full h-full object-cover transition-transform duration-700 hover:scale-110">
@@ -395,6 +434,16 @@
                     Casamientos, cumpleaños o aniversarios. Diseñamos mesas de quesos (Grazing Tables) que son el centro
                     de atención.
                   </p>
+                  <div class="mt-5 flex gap-2">
+                    <button type="button" data-add-to-cart="Grazing Table para Celebraciones" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg transition-colors">
+                      <i class="fas fa-plus mr-1"></i> Sumar al pedido <span class="font-normal opacity-80">(a cotizar)</span>
+                    </button>
+                    <div class="card-qty">
+                      <button type="button" data-add-to-cart="Grazing Table para Celebraciones" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+                      <span data-card-qty="Grazing Table para Celebraciones">0</span>
+                      <button type="button" data-add-to-cart="Grazing Table para Celebraciones" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </li>
@@ -672,10 +721,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@glidejs/glide@3.6.0/dist/glide.min.js"></script>
 
   <!-- Data (Sandwiches) -->
+  <script src="js/config/pedidos.js"></script>
   <script src="js/data/sandwiches.js"></script>
+  <script src="js/data/picadas.js"></script>
 
   <!-- Main JavaScript -->
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=3"></script>
 
 </body>
 
