@@ -231,11 +231,20 @@ function renderSandwiches(items) {
           </div>
           
           <div class="mt-5 pt-4 border-t border-gray-100 flex gap-2">
-             <a href="https://wa.me/${WA_NUMBER}?text=Hola!%20Quiero%20pedir%20un%20${encodeURIComponent(item.name)}" 
+            ${hasNumericPrice ? `
+             <button type="button" data-add-to-cart="${item.name}" class="add-btn flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg text-center transition-colors">
+                <i class="fas fa-plus mr-1"></i> Agregar al pedido
+             </button>
+             <div class="card-qty">
+               <button type="button" data-add-to-cart="${item.name}" data-op="dec" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+               <span data-card-qty="${item.name}" aria-live="polite">0</span>
+               <button type="button" data-add-to-cart="${item.name}" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+             </div>` : `
+             <a href="https://wa.me/${WA_NUMBER}?text=Hola!%20Quiero%20pedir%20un%20${encodeURIComponent(item.name)}"
                 target="_blank"
                 class="flex-1 bg-brand-dark hover:bg-gray-800 text-white text-sm font-bold py-2 px-4 rounded-lg text-center transition-colors">
                 Pedir
-             </a>
+             </a>`}
           </div>
         </div>
       </div>
@@ -566,231 +575,296 @@ function initProductFiltering() {
   });
 }
 
-/* ====== Shopping Cart ====== */
-let cart = [];
+/* ====== Carrito de pedidos (se envía por WhatsApp) ====== */
+const CART_KEY = 'corbalac_cart_v1';
+const CUSTOMER_KEY = 'corbalac_customer_v1';
+let cart = {}; // { [nombre]: { name, price, qty } }
 
-function updateCartUI() {
-  const cartCount = document.getElementById('cart-count');
-  const cartBadge = document.getElementById('cart-badge');
-  const cartItems = document.getElementById('cart-items');
-  const cartTotal = document.getElementById('cart-total');
-  const checkoutBtn = document.getElementById('checkout-btn');
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
-  // Si la UI del carrito no existe en esta página, salir sin errores
-  if (!cartCount || !cartBadge || !cartItems || !cartTotal || !checkoutBtn) {
-    return;
-  }
-
-  if (cart.length === 0) {
-    cartItems.innerHTML = '<p class="text-gray-500 text-center py-4">Tu carrito está vacío</p>';
-    cartCount.textContent = '0';
-    cartBadge.classList.add('hidden');
-    checkoutBtn.disabled = true;
-    cartTotal.textContent = '$0';
-    return;
-  }
-
-  // Update cart items list
-  cartItems.innerHTML = '';
-  let total = 0;
-
-  const groupedItems = cart.reduce((acc, item) => {
-    const key = `${item.name}-${item.price}`;
-    if (!acc[key]) {
-      acc[key] = { ...item, quantity: 1 };
-    } else {
-      acc[key].quantity += 1;
-    }
-    return acc;
-  }, {});
-
-  Object.values(groupedItems).forEach(item => {
-    const itemTotal = item.price * item.quantity;
-    total += itemTotal;
-
-    const itemElement = document.createElement('div');
-    itemElement.className = 'flex justify-between items-center py-3 border-b border-gray-100';
-    itemElement.innerHTML = `
-      <div class="flex-1">
-        <p class="font-medium text-gray-800">${item.name}</p>
-        <p class="text-sm text-gray-500">${fmtMoney(item.price)} c/u</p>
-      </div>
-      <div class="flex items-center">
-        <button class="decrease-item text-gray-500 hover:text-amber-600 p-1" data-name="${item.name}" data-price="${item.price}">
-          <i class="fas fa-minus text-xs"></i>
-        </button>
-        <span class="mx-2 w-6 text-center">${item.quantity}</span>
-        <button class="increase-item text-gray-500 hover:text-amber-600 p-1" data-name="${item.name}" data-price="${item.price}">
-          <i class="fas fa-plus text-xs"></i>
-        </button>
-        <span class="ml-4 w-20 text-right font-medium">${fmtMoney(itemTotal)}</span>
-      </div>
-    `;
-    cartItems.appendChild(itemElement);
-  });
-
-  // Update cart summary
-  cartCount.textContent = cart.length;
-  cartBadge.textContent = cart.length;
-  cartBadge.classList.remove('hidden');
-  cartTotal.textContent = fmtMoney(total);
-  checkoutBtn.disabled = false;
-
-  // Add event listeners to quantity buttons
-  document.querySelectorAll('.increase-item').forEach(button => {
-    button.addEventListener('click', (e) => {
-      const name = e.currentTarget.dataset.name;
-      const price = parseFloat(e.currentTarget.dataset.price);
-      addToCart({ name, price });
+function loadCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_KEY) || '{}');
+    // Descartar productos que ya no existen o cambiaron de precio
+    const catalog = new Map((window.SANDWICHES || []).map(s => [s.name, s.price]));
+    cart = {};
+    Object.values(saved).forEach(it => {
+      if (catalog.has(it.name) && it.qty > 0) {
+        cart[it.name] = { name: it.name, price: catalog.get(it.name), qty: Math.min(99, it.qty | 0) };
+      }
     });
-  });
+  } catch { cart = {}; }
+}
 
-  document.querySelectorAll('.decrease-item').forEach(button => {
-    button.addEventListener('click', (e) => {
-      const name = e.currentTarget.dataset.name;
-      const price = parseFloat(e.currentTarget.dataset.price);
-      removeFromCart({ name, price });
-    });
-  });
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* modo privado */ }
+}
+
+function cartItems() { return Object.values(cart); }
+function cartCount() { return cartItems().reduce((n, it) => n + it.qty, 0); }
+function cartTotal() { return cartItems().reduce((t, it) => t + it.price * it.qty, 0); }
+
+function setQty(name, qty, price) {
+  qty = Math.max(0, Math.min(99, qty));
+  if (qty === 0) delete cart[name];
+  else cart[name] = { name, price: price ?? cart[name]?.price ?? 0, qty };
+  saveCart();
+  updateCartUI();
 }
 
 function addToCart(item) {
-  cart.push(item);
-  updateCartUI();
-  showNotification(`${item.name} agregado al carrito`);
+  const current = cart[item.name]?.qty || 0;
+  setQty(item.name, current + 1, item.price);
+  showNotification(`${item.name} agregado al pedido`);
+  const fab = document.getElementById('cart-button');
+  if (fab) { fab.classList.remove('cart-bump'); void fab.offsetWidth; fab.classList.add('cart-bump'); }
 }
 
 function removeFromCart(item) {
-  const index = cart.findIndex(cartItem =>
-    cartItem.name === item.name && cartItem.price === item.price
-  );
+  const current = cart[item.name]?.qty || 0;
+  setQty(item.name, current - 1);
+}
 
-  if (index > -1) {
-    cart.splice(index, 1);
-    updateCartUI();
+function buildCartDom() {
+  if (document.getElementById('floating-cart')) return;
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <button id="cart-button" class="cart-fab" aria-label="Ver mi pedido" aria-controls="floating-cart" aria-expanded="false">
+      <i class="fas fa-shopping-bag" aria-hidden="true"></i>
+      <span id="cart-badge" class="cart-fab-badge hidden">0</span>
+    </button>
+    <div id="cart-overlay" class="cart-overlay hidden"></div>
+    <aside id="floating-cart" class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="true">
+      <header class="cart-drawer-header">
+        <h2 id="cart-title"><i class="fas fa-shopping-bag"></i> Tu pedido <span class="cart-count-pill">(<span id="cart-count">0</span>)</span></h2>
+        <button id="close-cart" class="cart-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </header>
+
+      <div class="cart-drawer-body">
+        <div id="cart-items"></div>
+
+        <form id="checkout-form" class="cart-form" novalidate>
+          <h3>Tus datos</h3>
+          <label>Nombre *
+            <input name="nombre" required autocomplete="name" placeholder="¿A nombre de quién?">
+          </label>
+
+          <fieldset>
+            <legend>¿Cómo lo recibís? *</legend>
+            <label class="cart-radio"><input type="radio" name="modo" value="auto" checked> <span><i class="fas fa-car"></i> Retiro al auto</span></label>
+            <label class="cart-radio"><input type="radio" name="modo" value="local"> <span><i class="fas fa-store"></i> Retiro en el local</span></label>
+            <label class="cart-radio"><input type="radio" name="modo" value="envio"> <span><i class="fas fa-motorcycle"></i> Envío a domicilio</span></label>
+          </fieldset>
+
+          <label data-show-for="auto">Auto (modelo / color / patente)
+            <input name="auto" placeholder="Ej: Gol blanco AB123CD">
+          </label>
+          <label data-show-for="envio" class="hidden">Dirección de entrega *
+            <input name="direccion" autocomplete="street-address" placeholder="Calle, número, piso/depto">
+          </label>
+
+          <label>Horario de retiro / entrega
+            <input name="horario" placeholder="Ej: 13:30 o lo antes posible">
+          </label>
+
+          <fieldset>
+            <legend>Forma de pago *</legend>
+            <label class="cart-radio"><input type="radio" name="pago" value="Efectivo" checked> <span><i class="fas fa-money-bill-wave"></i> Efectivo (${Math.round(CASH_DISCOUNT * 100)}% off)</span></label>
+            <label class="cart-radio"><input type="radio" name="pago" value="Transferencia"> <span><i class="fas fa-university"></i> Transferencia</span></label>
+          </fieldset>
+
+          <label>Aclaraciones
+            <textarea name="notas" rows="2" placeholder="Ej: sin mayonesa, cortado al medio…"></textarea>
+          </label>
+          <p id="cart-error" class="cart-error hidden" role="alert"></p>
+        </form>
+      </div>
+
+      <footer class="cart-drawer-footer">
+        <div class="cart-totals">
+          <div><span>Total</span><strong id="cart-total">$0</strong></div>
+          <div class="cart-cash"><span>Pagando en efectivo</span><strong id="cart-total-cash">$0</strong></div>
+        </div>
+        <button id="checkout-btn" type="submit" form="checkout-form" class="cart-checkout" disabled>
+          <i class="fab fa-whatsapp"></i> Enviar pedido por WhatsApp
+        </button>
+        <p class="cart-hint">Te confirmamos el pedido y el tiempo de preparación por WhatsApp.</p>
+      </footer>
+    </aside>
+  `;
+  while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
+}
+
+function updateCartUI() {
+  const $items = document.getElementById('cart-items');
+  const $badge = document.getElementById('cart-badge');
+  const $count = document.getElementById('cart-count');
+  const $total = document.getElementById('cart-total');
+  const $cash = document.getElementById('cart-total-cash');
+  const $btn = document.getElementById('checkout-btn');
+  const $form = document.getElementById('checkout-form');
+  if (!$items) return;
+
+  const items = cartItems();
+  const count = cartCount();
+  const total = cartTotal();
+
+  $count.textContent = count;
+  $badge.textContent = count;
+  $badge.classList.toggle('hidden', count === 0);
+  $total.textContent = fmtMoney(total);
+  $cash.textContent = fmtMoney(total * (1 - CASH_DISCOUNT));
+  $btn.disabled = count === 0;
+  $form.classList.toggle('hidden', count === 0);
+
+  $items.innerHTML = items.length === 0
+    ? `<div class="cart-empty"><i class="fas fa-hamburger"></i><p>Tu pedido está vacío.</p><a href="#seleccion" class="cart-empty-link">Ver sándwiches</a></div>`
+    : items.map(it => `
+      <div class="cart-line">
+        <div class="cart-line-info">
+          <p class="cart-line-name">${escapeHtml(it.name)}</p>
+          <p class="cart-line-price">${fmtMoney(it.price)} c/u</p>
+        </div>
+        <div class="cart-qty">
+          <button type="button" data-action="dec" data-name="${escapeHtml(it.name)}" aria-label="Quitar uno"><i class="fas fa-minus"></i></button>
+          <span>${it.qty}</span>
+          <button type="button" data-action="inc" data-name="${escapeHtml(it.name)}" aria-label="Agregar uno"><i class="fas fa-plus"></i></button>
+        </div>
+        <span class="cart-line-total">${fmtMoney(it.price * it.qty)}</span>
+      </div>`).join('');
+
+  // Reflejar cantidades en las tarjetas del menú
+  document.querySelectorAll('[data-card-qty]').forEach(el => {
+    const q = cart[el.dataset.cardQty]?.qty || 0;
+    el.textContent = q;
+    el.closest('.sandwich-item')?.classList.toggle('in-cart', q > 0);
+  });
+}
+
+function buildOrderMessage(data) {
+  const today = new Date().toLocaleDateString('es-AR');
+  const modos = { auto: 'Retiro al auto', local: 'Retiro en el local', envio: 'Envío a domicilio' };
+  const total = cartTotal();
+  const efectivo = data.pago === 'Efectivo';
+  const lines = [];
+
+  lines.push(`*NUEVO PEDIDO WEB* - ${today}`, '');
+  cartItems().forEach(it => lines.push(`• ${it.qty} x ${it.name} — ${fmtMoney(it.price * it.qty)}`));
+  lines.push('');
+  if (efectivo) {
+    lines.push(`Subtotal: ${fmtMoney(total)}`);
+    lines.push(`*Total en efectivo (-${Math.round(CASH_DISCOUNT * 100)}%): ${fmtMoney(total * (1 - CASH_DISCOUNT))}*`);
+  } else {
+    lines.push(`*Total: ${fmtMoney(total)}*`);
   }
+  lines.push('', `*Nombre:* ${data.nombre}`, `*Entrega:* ${modos[data.modo]}`);
+  if (data.modo === 'auto' && data.auto) lines.push(`*Auto:* ${data.auto}`);
+  if (data.modo === 'envio') lines.push(`*Dirección:* ${data.direccion}`);
+  lines.push(`*Horario:* ${data.horario || 'Lo antes posible'}`);
+  lines.push(`*Pago:* ${data.pago}`);
+  if (data.notas) lines.push(`*Aclaraciones:* ${data.notas}`);
+  lines.push('', '¡Gracias!');
+  return lines.join('\n');
 }
 
 function initCart() {
-  // Add to cart buttons
-  document.querySelectorAll('.add-to-cart').forEach(button => {
-    button.addEventListener('click', (e) => {
-      const card = e.target.closest('.product-card');
-      const name = card.querySelector('h3').textContent;
-      const price = parseFloat(card.querySelector('span.text-lg').textContent.replace(/[^0-9.-]+/g, ''));
+  loadCart();
+  buildCartDom();
 
-      addToCart({ name, price });
-    });
-  });
-
-  // (Función de filtros trasladada a nivel global)
-
-  // Cart toggle
-  const cartButton = document.getElementById('cart-button');
-  const floatingCart = document.getElementById('floating-cart');
-  const closeCart = document.getElementById('close-cart');
-  const checkoutBtn = document.getElementById('checkout-btn');
-  const cartOverlay = document.getElementById('cart-overlay');
+  const fab = document.getElementById('cart-button');
+  const drawer = document.getElementById('floating-cart');
+  const overlay = document.getElementById('cart-overlay');
+  const form = document.getElementById('checkout-form');
+  const errorEl = document.getElementById('cart-error');
 
   function toggleCart(show) {
-    const isMobile = window.innerWidth <= 768;
+    drawer.classList.toggle('open', show);
+    overlay.classList.toggle('hidden', !show);
+    drawer.setAttribute('aria-hidden', String(!show));
+    fab.setAttribute('aria-expanded', String(show));
+    document.body.style.overflow = show ? 'hidden' : '';
+    if (show) document.getElementById('close-cart').focus();
+  }
+  window.openCart = () => toggleCart(true);
 
-    if (isMobile) {
-      if (show) {
-        document.body.style.overflow = 'hidden';
-        floatingCart.classList.add('active');
-        if (cartOverlay) cartOverlay.classList.remove('hidden');
-      } else {
-        document.body.style.overflow = '';
-        floatingCart.classList.remove('active');
-        if (cartOverlay) cartOverlay.classList.add('hidden');
-      }
-    } else {
-      if (show) {
-        floatingCart.classList.remove('translate-y-20', 'opacity-0', 'invisible');
-      } else {
-        floatingCart.classList.add('translate-y-20', 'opacity-0', 'invisible');
-      }
+  fab.addEventListener('click', () => toggleCart(true));
+  overlay.addEventListener('click', () => toggleCart(false));
+  document.getElementById('close-cart').addEventListener('click', () => toggleCart(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) toggleCart(false); });
+
+  // +/- dentro del carrito
+  document.getElementById('cart-items').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (btn) {
+      const name = btn.dataset.name;
+      if (btn.dataset.action === 'inc') setQty(name, (cart[name]?.qty || 0) + 1);
+      else removeFromCart({ name });
+      return;
     }
+    if (e.target.closest('.cart-empty-link')) toggleCart(false);
+  });
+
+  // Botones "Agregar" de las tarjetas (delegado, sirve para render dinámico)
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-add-to-cart]');
+    if (!btn) return;
+    const item = (window.SANDWICHES || []).find(s => s.name === btn.dataset.addToCart);
+    if (!item) return;
+    if (btn.dataset.op === 'dec') removeFromCart(item);
+    else addToCart(item);
+  });
+
+  // Mostrar campos según modalidad
+  function syncModo() {
+    const modo = form.elements.modo.value;
+    form.querySelectorAll('[data-show-for]').forEach(el => el.classList.toggle('hidden', el.dataset.showFor !== modo));
   }
+  form.addEventListener('change', e => { if (e.target.name === 'modo') syncModo(); });
 
-  if (cartButton && floatingCart) {
-    // Toggle cart on button click
-    cartButton.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isMobile = window.innerWidth <= 768;
-      const isOpen = isMobile
-        ? floatingCart.classList.contains('active')
-        : !floatingCart.classList.contains('invisible');
+  // Recordar datos del cliente
+  try {
+    const saved = JSON.parse(localStorage.getItem(CUSTOMER_KEY) || '{}');
+    ['nombre', 'auto', 'direccion'].forEach(k => { if (saved[k]) form.elements[k].value = saved[k]; });
+    if (saved.modo) form.elements.modo.value = saved.modo;
+    if (saved.pago) form.elements.pago.value = saved.pago;
+  } catch { /* noop */ }
+  syncModo();
 
-      toggleCart(!isOpen);
-    });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (cartCount() === 0) return;
+    const data = Object.fromEntries(['nombre', 'modo', 'auto', 'direccion', 'horario', 'pago', 'notas']
+      .map(k => [k, (form.elements[k].value || '').trim()]));
 
-    // Close cart when clicking outside on desktop
-    if (!cartOverlay) {
-      document.addEventListener('click', (e) => {
-        if (window.innerWidth > 768 &&
-          !floatingCart.contains(e.target) &&
-          !cartButton.contains(e.target)) {
-          toggleCart(false);
-        }
-      });
-    }
-  }
+    let error = '';
+    if (!data.nombre) error = 'Ingresá tu nombre.';
+    else if (data.modo === 'envio' && !data.direccion) error = 'Ingresá la dirección de entrega.';
+    errorEl.textContent = error;
+    errorEl.classList.toggle('hidden', !error);
+    if (error) return;
 
-  // Close cart when clicking overlay on mobile
-  if (cartOverlay) {
-    cartOverlay.addEventListener('click', () => toggleCart(false));
-  }
+    try {
+      localStorage.setItem(CUSTOMER_KEY, JSON.stringify({
+        nombre: data.nombre, auto: data.auto, direccion: data.direccion, modo: data.modo, pago: data.pago
+      }));
+    } catch { /* noop */ }
 
-  if (closeCart) {
-    closeCart.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleCart(false);
-    });
-  }
+    const link = waContactLink(buildOrderMessage(data));
+    const win = window.open(link, '_blank');
+    if (!win) { window.location.href = link; return; } // popup bloqueado: abrir en la misma pestaña
 
-  // Checkout button
-  if (checkoutBtn) {
-    checkoutBtn.addEventListener('click', () => {
-      const today = new Date().toLocaleDateString('es-AR');
-      let message = `*NUEVO PEDIDO* - ${today}\n\n`;
-      message += `Hola ${STORE_NAME}, por favor necesito realizar el siguiente pedido:\n\n`;
-      message += `*Producto* | *Cantidad* | *Precio*\n`;
-      message += `--------------------------------\n`;
-
-      const groupedItems = cart.reduce((acc, item) => {
-        const key = `${item.name}-${item.price}`;
-        if (!acc[key]) {
-          acc[key] = { ...item, quantity: 1 };
-        } else {
-          acc[key].quantity += 1;
-        }
-        return acc;
-      }, {});
-
-      let total = 0;
-      Object.values(groupedItems).forEach(item => {
-        const itemTotal = item.price * item.quantity;
-        total += itemTotal;
-        message += `${item.name} | ${item.quantity} ${item.quantity > 1 ? 'unidades' : 'unidad'} | ${fmtMoney(itemTotal)}\n`;
-      });
-
-      message += `\n*Total: ${fmtMoney(total)}*\n\n`;
-      message += `*Datos de entrega:*\n`;
-      message += `- Nombre: \n`;
-      message += `- Dirección: \n`;
-      message += `- Teléfono: \n`;
-      message += `- Horario de entrega: \n\n`;
-      message += `*Forma de pago:*\n`;
-      message += `- Efectivo\n`;
-      message += `- Transferencia\n`;
-      message += `- Otro (especificar): \n\n`;
-      message += `¡Muchas gracias!`;
-
-      window.open(waContactLink(message), '_blank');
-    });
-  }
+    // Vaciar el carrito una vez enviado
+    cart = {};
+    saveCart();
+    form.elements.notas.value = '';
+    form.elements.horario.value = '';
+    updateCartUI();
+    toggleCart(false);
+    showNotification('¡Pedido listo! Envialo desde WhatsApp para confirmarlo.');
+  });
 }
 
 function showNotification(message) {
@@ -814,14 +888,13 @@ function showNotification(message) {
 /* ====== Inicialización ====== */
 document.addEventListener('DOMContentLoaded', async () => {
   // Initialize core functionality
-  initCart();
-  updateCartUI();
-
-  // Initialize category filters if they exist
   // Render sandwiches from data source (local array for now)
   if (window.SANDWICHES && Array.isArray(window.SANDWICHES)) {
     renderSandwiches(window.SANDWICHES);
   }
+  // Carrito después del render para sincronizar cantidades en las tarjetas
+  initCart();
+  updateCartUI();
   if (document.querySelector('.category-filter')) initCategoryFilters();
 
   // Initialize other components
